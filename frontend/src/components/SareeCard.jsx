@@ -1,7 +1,7 @@
 import React from 'react';
 import { IconHeart, IconBag, IconEye, IconWhatsApp, IconStar } from './Icons';
 import { useLanguage } from '../context/LanguageContext';
-import { resolveImageUrl } from '../config';
+import { resolveImageUrl, handleSareeImageError } from '../config';
 
 export default function SareeCard({
   saree,
@@ -37,6 +37,7 @@ export default function SareeCard({
           alt={saree.name}
           className="saree-img"
           loading="lazy"
+          onError={handleSareeImageError}
         />
 
         {/* Badges Overlay */}

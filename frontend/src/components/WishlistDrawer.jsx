@@ -12,7 +12,7 @@ import {
   IconEye
 } from './Icons';
 import { useLanguage } from '../context/LanguageContext';
-import { resolveImageUrl } from '../config';
+import { resolveImageUrl, handleSareeImageError } from '../config';
 
 export default function WishlistDrawer({
   isOpen,
@@ -186,6 +186,7 @@ export default function WishlistDrawer({
                     )}
                     alt={item.name}
                     className="cart-item-img"
+                    onError={handleSareeImageError}
                   />
                   <div className="img-hover-hint">
                     <IconEye size={16} />

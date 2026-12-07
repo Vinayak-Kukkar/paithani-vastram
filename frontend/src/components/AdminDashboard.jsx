@@ -16,7 +16,7 @@ import {
 import { useLanguage } from '../context/LanguageContext';
 import CertificateModal from './CertificateModal';
 import UploadModal from './UploadModal';
-import { apiUrl, resolveImageUrl } from '../config';
+import { apiUrl, resolveImageUrl, handleSareeImageError, uploadSareeImageFile } from '../config';
 
 export default function AdminDashboard({
   isOpen,
@@ -62,6 +62,9 @@ export default function AdminDashboard({
   const [editOriginalPrice, setEditOriginalPrice] = useState('');
   const [editStockCount, setEditStockCount] = useState(1);
   const [editInStock, setEditInStock] = useState(true);
+  const [editImageFile, setEditImageFile] = useState(null);
+  const [editImageUrl, setEditImageUrl] = useState('');
+  const [editImagePreview, setEditImagePreview] = useState('');
   const [isSavingEdit, setIsSavingEdit] = useState(false);
 
   // Status feedback toast
@@ -202,11 +205,23 @@ export default function AdminDashboard({
   };
 
   const handleOpenEdit = (saree) => {
+    const currentImg = saree.images && saree.images[0] ? saree.images[0] : '';
     setEditingSaree(saree);
     setEditPrice(saree.price || '');
     setEditOriginalPrice(saree.originalPrice || '');
     setEditStockCount(saree.stockCount || 1);
     setEditInStock(saree.inStock !== false);
+    setEditImageFile(null);
+    setEditImageUrl(currentImg);
+    setEditImagePreview(resolveImageUrl(currentImg || '/sarees/1000078648.jpg'));
+  };
+
+  const handleEditImageFileChange = (e) => {
+    const selected = e.target.files?.[0];
+    if (selected) {
+      setEditImageFile(selected);
+      setEditImagePreview(URL.createObjectURL(selected));
+    }
   };
 
   const handleSaveEdit = async (e) => {
@@ -216,6 +231,16 @@ export default function AdminDashboard({
     const id = editingSaree.id || editingSaree._id;
 
     try {
+      let primaryImage = editImageUrl.trim();
+      if (editImageFile) {
+        primaryImage = await uploadSareeImageFile(editImageFile);
+      }
+
+      const existingImages = Array.isArray(editingSaree.images) ? editingSaree.images : [];
+      const updatedImages = primaryImage
+        ? [primaryImage, ...existingImages.slice(1)]
+        : existingImages;
+
       const res = await fetch(apiUrl(`/api/sarees/${id}`), {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -223,20 +248,22 @@ export default function AdminDashboard({
           price: Number(editPrice),
           originalPrice: Number(editOriginalPrice),
           stockCount: Number(editStockCount),
-          inStock: editInStock
+          inStock: editInStock,
+          ...(updatedImages.length > 0 ? { images: updatedImages } : {})
         })
       });
       const data = await res.json();
       if (data.success) {
-        showToast(`✨ Updated pricing & stock for "${editingSaree.name}"!`);
+        showToast(`✨ Updated details for "${editingSaree.name}"!`);
         setEditingSaree(null);
+        setEditImageFile(null);
         if (onRefreshSarees) onRefreshSarees();
       } else {
         alert(data.message || 'Failed to update saree.');
       }
     } catch (err) {
       console.error('Save error:', err);
-      alert('Error updating saree on server.');
+      alert(err.message || 'Error updating saree on server.');
     } finally {
       setIsSavingEdit(false);
     }
@@ -534,6 +561,7 @@ export default function AdminDashboard({
                                   src={resolveImageUrl(saree.images && saree.images[0] ? saree.images[0] : '/sarees/1000078648.jpg')}
                                   alt={saree.name}
                                   className="admin-saree-thumb"
+                                  onError={handleSareeImageError}
                                 />
                                 <div className="admin-saree-names">
                                   <span className="admin-saree-name">{saree.name}</span>
@@ -736,6 +764,7 @@ export default function AdminDashboard({
                                       src={resolveImageUrl(it.image || '/sarees/1000078648.jpg')}
                                       alt={it.name}
                                       className="ordered-item-img"
+                                      onError={handleSareeImageError}
                                     />
                                     <div className="ordered-item-info">
                                       <span className="item-name">{it.name}</span>
@@ -792,13 +821,49 @@ export default function AdminDashboard({
               <form onSubmit={handleSaveEdit} className="edit-form">
                 <div className="edit-saree-preview">
                   <img
-                    src={resolveImageUrl(editingSaree.images && editingSaree.images[0] ? editingSaree.images[0] : '/sarees/1000078648.jpg')}
+                    key={editImagePreview}
+                    src={editImagePreview || resolveImageUrl(editingSaree.images && editingSaree.images[0] ? editingSaree.images[0] : '/sarees/1000078648.jpg')}
                     alt={editingSaree.name}
                     className="edit-thumb"
+                    onError={handleSareeImageError}
                   />
                   <div>
                     <h4>{editingSaree.name}</h4>
                     <span className="cat-badge">{editingSaree.category}</span>
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label className="admin-input-label">Change / Re-upload Saree Photo</label>
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <label
+                      htmlFor="edit-saree-image-input"
+                      className="btn-secondary"
+                      style={{ padding: '8px 12px', fontSize: '0.8rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                    >
+                      <IconUpload size={15} />
+                      <span>{editImageFile ? editImageFile.name : 'Choose Photo'}</span>
+                    </label>
+                    <input
+                      id="edit-saree-image-input"
+                      type="file"
+                      accept="image/png, image/jpeg, image/jpg, image/webp, image/avif"
+                      style={{ display: 'none' }}
+                      onChange={handleEditImageFileChange}
+                    />
+                    <input
+                      type="text"
+                      className="input-royal"
+                      placeholder="or paste image URL (/sarees/... or https://...)"
+                      value={editImageUrl}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setEditImageUrl(val);
+                        setEditImageFile(null);
+                        setEditImagePreview(resolveImageUrl(val || '/sarees/1000078648.jpg'));
+                      }}
+                      style={{ flex: 1, minWidth: '180px', fontSize: '0.8rem', padding: '8px 10px' }}
+                    />
                   </div>
                 </div>
 

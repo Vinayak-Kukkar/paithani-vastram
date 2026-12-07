@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { IconClose, IconTrash, IconBag, IconCheck, IconShield, IconWhatsApp } from './Icons';
 import { useLanguage } from '../context/LanguageContext';
-import { resolveImageUrl } from '../config';
+import { resolveImageUrl, handleSareeImageError } from '../config';
 
 export default function CartDrawer({
   isOpen,
@@ -74,6 +74,7 @@ export default function CartDrawer({
                   src={resolveImageUrl(item.images && item.images[0] ? item.images[0] : '/sarees/1000078648.jpg')}
                   alt={item.name}
                   className="cart-item-img"
+                  onError={handleSareeImageError}
                 />
                 <div className="cart-item-details">
                   <h4 className="cart-item-title font-serif">

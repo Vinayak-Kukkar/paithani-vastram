@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { IconClose, IconUpload, IconSparkles, IconCheck } from './Icons';
 import { useLanguage } from '../context/LanguageContext';
-import { apiUrl } from '../config';
+import { apiUrl, uploadSareeImageFile, handleSareeImageError } from '../config';
 
 export default function UploadModal({ isOpen, onClose, onSareeAdded, existingSarees = [] }) {
   const { isMarathi } = useLanguage();
@@ -114,19 +114,7 @@ export default function UploadModal({ isOpen, onClose, onSareeAdded, existingSar
 
       // If user uploaded a new file from disk, post to /api/upload
       if (file) {
-        const uploadBody = new FormData();
-        uploadBody.append('image', file);
-
-        const uploadRes = await fetch(apiUrl('/api/upload'), {
-          method: 'POST',
-          body: uploadBody
-        });
-
-        const uploadData = await uploadRes.json();
-        if (!uploadData.success) {
-          throw new Error(uploadData.message || (isMarathi ? 'फोटो अपलोड अयशस्वी झाले' : 'Image upload failed'));
-        }
-        finalImageUrl = uploadData.imageUrl || uploadData.backendUrl;
+        finalImageUrl = await uploadSareeImageFile(file);
       }
 
       // Create Saree object in backend
@@ -239,7 +227,7 @@ export default function UploadModal({ isOpen, onClose, onSareeAdded, existingSar
 
                   {previewUrl ? (
                     <div className="preview-container">
-                      <img src={previewUrl} alt="Saree Preview" className="preview-img" />
+                      <img key={previewUrl} src={previewUrl} alt="Saree Preview" className="preview-img" onError={handleSareeImageError} />
                       <div className="change-img-overlay">
                         <IconUpload size={22} />
                         <span>{isMarathi ? 'फोटो बदलण्यासाठी येथे क्लिक करा' : 'Click or Drag to Change Image'}</span>

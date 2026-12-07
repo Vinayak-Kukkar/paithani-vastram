@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { IconClose, IconBag, IconWhatsApp, IconHeart, IconShield, IconTruck, IconSparkles, IconCheck, IconStar, IconShare } from './Icons';
 import { useLanguage } from '../context/LanguageContext';
-import { resolveImageUrl } from '../config';
+import { resolveImageUrl, handleSareeImageError } from '../config';
 
 export default function SareeModal({
   saree,
@@ -81,7 +81,7 @@ export default function SareeModal({
               onClick={() => setIsZoomed(!isZoomed)}
               title="Click to Zoom In/Out"
             >
-              <img src={imgSrc} alt={saree.name} className="modal-main-img" />
+              <img src={imgSrc} alt={saree.name} className="modal-main-img" onError={handleSareeImageError} />
               <div className="zoom-hint">
                 <span>{isZoomed ? t('zoomHintReset') : t('zoomHintZoom')}</span>
               </div>

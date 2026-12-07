@@ -12,6 +12,7 @@ import uploadRoutes from './routes/uploadRoutes.js';
 import orderRoutes from './routes/orderRoutes.js';
 import { seedSarees } from './data/seedData.js';
 import Saree from './models/Saree.js';
+import UploadedImage from './models/UploadedImage.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -68,6 +69,43 @@ app.use('/uploads', express.static(uploadsPath, {
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
   }
 }));
+
+// Fallback: serve uploaded saree images from MongoDB if missing from ephemeral disk
+app.get('/uploads/sarees/:filename', async (req, res) => {
+  try {
+    const filename = path.basename(req.params.filename || '');
+    if (!filename) {
+      return res.status(404).json({ success: false, message: 'Image not found' });
+    }
+
+    if (mongoose.connection.readyState === 1) {
+      const imageDoc = await UploadedImage.findOne({ filename });
+      if (imageDoc && imageDoc.data) {
+        // Warm-cache to local disk on best-effort basis
+        try {
+          const sareeUploadsDir = path.join(uploadsPath, 'sarees');
+          if (!fs.existsSync(sareeUploadsDir)) {
+            fs.mkdirSync(sareeUploadsDir, { recursive: true });
+          }
+          fs.writeFileSync(path.join(sareeUploadsDir, filename), imageDoc.data);
+        } catch (cacheErr) {
+          // Ignore read-only filesystem errors
+        }
+
+        res.setHeader('Content-Type', imageDoc.contentType || 'image/jpeg');
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+        return res.send(imageDoc.data);
+      }
+    }
+
+    return res.status(404).json({ success: false, message: 'Image not found' });
+  } catch (err) {
+    console.error('Error serving uploaded image from MongoDB:', err);
+    return res.status(500).json({ success: false, message: 'Failed to load image' });
+  }
+});
 
 // API Routes
 app.use('/api/sarees', sareeRoutes);
